@@ -10,8 +10,8 @@ description: >-
   npm registry is configured, source directories or goals/parameters are chosen,
   or a TypeScript build error is investigated. Covers activation (packaging=npm,
   extensions=true), the npm lifecycle phase-to-goal mapping, all goals,
-  dependency types, compilerOptions and tsconfig generation, and all parameters
-  with defaults.
+  dependency types, compilerOptions and tsconfig generation, and the configuration
+  parameters with property names and defaults.
 ---
 
 # Using the typescript-maven-plugin
@@ -72,9 +72,9 @@ With packaging `npm`, the standard phases are bound as follows (source:
 | Phase | Goal(s) | Effect |
 |-------|---------|--------|
 | `initialize` | `typescript:generate-project` | Generates `package.json`, `tsconfig.json`, `tsconfig.spec.json` and a second, slim `package.json` in the distribution directory (`target/dist`). |
-| `generate-sources` | `frontend:install-node-and-npm`, `typescript:npm-install` | Installs node+npm in the configured version, then runs `npm install` (dependencies only – **not** like `mvn install`). |
+| `generate-sources` | `typescript:install-node-and-package-manager`, `typescript:npm-install` | Installs node and the package manager (npm or pnpm) by delegating to the `install-node-and-npm` / `install-node-and-pnpm` goal of the frontend-maven-plugin, then runs `npm install` (dependencies only – **not** like `mvn install`). |
 | `compile` | `typescript:compile` | `npm run compile` → invokes `tsc`; compiles `src/main/ts` and `target/generated-sources/main/ts`. |
-| `package` | `typescript:package` | `npm pack`; attaches the `.tgz`, `package.json` and `package-lock.json` as project artifacts. |
+| `package` | `typescript:package` | `npm pack`; attaches the `.tgz`, `package.json` and the lock file (`package-lock.json` for npm, `pnpm-lock.yaml` for pnpm) as project artifacts. |
 | `install` | `maven-install-plugin:install` | Installs the attached artifacts into the local Maven repository. |
 | `deploy` | `typescript:deploy`, `maven-deploy-plugin:deploy` | `npm publish` to the npm registry, then deploys the artifacts to the Maven remote repository. |
 
@@ -88,10 +88,11 @@ Java classpath.
 | Goal | Class | Default phase | Purpose |
 |------|-------|---------------|---------|
 | `generate-project` | `GenerateNpmProjectMojo` | `initialize` | Generate `package.json` + tsconfig files. |
+| `install-node-and-package-manager` | `InstallNodeAndPackageManagerMojo` | `generate-sources` | Installs node and npm/pnpm by delegating to the frontend-maven-plugin (see section 7). |
 | `npm-install` | `InstallNpmMojo` | `generate-resources` | `npm install` (optionally `--force`, `--legacy-peer-deps`). |
 | `compile` | `NpmCompileMojo` | `compile` | `npm run compile` (`tsc`). |
 | `package` | `NpmPackageMojo` | `package` | `npm pack` + attach artifacts. |
-| `deploy` | `NpmDeployMojo` | `install`\* | `npm publish`. |
+| `deploy` | `NpmDeployMojo` | `install`\* | `npm publish` (or `pnpm publish`), authenticated with the credentials of the `publishServerId` server from `settings.xml`. |
 | `diff-package` | `DiffPackageMojo` | `generate-sources`\* | Advanced: see below. |
 
 \* The `defaultPhase` values come from the Mojo annotations. In the `npm` lifecycle
@@ -100,7 +101,7 @@ mapping (section 2), `deploy` is bound to the `deploy` phase; `diff-package` is
 
 ### `diff-package` (advanced)
 Compares the target configuration derived from the POM with the current
-`package.json` and writes **only the difference** into the file given by
+`package.json` in the project root and writes **only the difference** into the file given by
 `defaultValues`. This allows manual changes made to `package.json` to be carried
 back into a default file that future runs take into account.
 
@@ -159,7 +160,7 @@ reactor builds in which npm modules depend on each other.
 When generating `package.json`, the plugin scans (including transitively) for `tgz`
 dependencies and adds them pointing to the **resolved local file** (local repository
 or `target/` in the reactor), so that npm can build locally. The delivered
-`package.json`, however, gets the real version. Such dependencies are always treated
+`package.json`, however, gets a peer dependency `>=<version>` instead. Such dependencies are always treated
 as **peer**.
 
 ---
@@ -290,6 +291,12 @@ All parameters are set in the `<configuration>` block; many can be overridden vi
 | `snapshotVersionSuffix` | `typescript.snapshot.version.suffix` | – | Suffix appended only to `-SNAPSHOT` versions. |
 | `npmRegistryURL` | `npmRegistryURL` | empty (= registry.npmjs.org) | Registry for loading dependencies (`--registry=…` passed to all npm calls). |
 | `publishRegistryURL` | `typescript.publish.registry.url` | empty (= `npmRegistryURL`) | Registry for publishing. |
+| `tag` | `typescript.tag` | `latest` | npm dist-tag used when publishing. |
+| `packageManager` | `typescript.package.manager` | `NPM` | `NPM` or `PNPM`; selects npm or pnpm for install, pack and publish. |
+| `publishServerId` | `typescript.publish.server.id` | – | Id of a `settings.xml` server whose credentials authenticate `npm publish`; used by the `deploy` goal only. |
+| `allowBuilds` | – | empty | pnpm only: packages allowed to run build scripts; written to the generated pnpm workspace file. |
+| `minimumReleaseAge` | `typescript.pnpm.minimumReleaseAge` | – | pnpm only: minimum release age of dependencies, written to the generated pnpm workspace file; must not be negative. |
+| `minimumReleaseAgeExclude` | – | empty | pnpm only: packages excluded from `minimumReleaseAge`. |
 | `skip` | `ts.skip` | `false` | Skip all plugin goals. |
 | `verbose` | `typescript.verbose` | `false` | `--verbose` for npm calls. |
 | `force` | `typescript.install.force` | `false` | `--force` for `npm install`. |
@@ -299,8 +306,9 @@ All parameters are set in the `<configuration>` block; many can be overridden vi
 
 ## 7. node/npm version & registry
 
-The node and npm versions are controlled via the underlying `frontend-maven-plugin`
-(through `<pluginManagement>`):
+The node and npm versions are configured on the `frontend-maven-plugin`. The
+`install-node-and-package-manager` goal reads that plugin's configuration from the
+`build/plugins` or `pluginManagement` section of the POM:
 
 ```xml
 <build>
@@ -319,5 +327,6 @@ The node and npm versions are controlled via the underlying `frontend-maven-plug
 </build>
 ```
 
-A different registry can be set via `npmRegistryURL` (see the parameter table) – the
-plugin then appends `--registry=<url>` to every npm call.
+A different registry can be set via `npmRegistryURL` (see the parameter table); the
+plugin passes it to the npm/pnpm runner. For pnpm, set `packageManager` to `PNPM`
+and configure `pnpmVersion` on the frontend-maven-plugin instead of `npmVersion`.
