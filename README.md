@@ -141,7 +141,7 @@ the variables are additionally given with the prefix `pnpm_config_`, which pnpm 
 # specifying dependencies
 
 npm package dependencies can be specified in two ways: As npm dependencies or as maven dependencies. 
-Further examples how the specific types of dependencies behave are located in the [integration tests](./src/it/dependencies) 
+Further examples how the specific types of dependencies behave are located in the [integration tests](./maven-plugin/src/it/dependencies) 
 
 ## npm dependencies
 

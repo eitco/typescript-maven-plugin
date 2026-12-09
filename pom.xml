@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
@@ -8,18 +9,15 @@
         <version>1.1.2</version>
     </parent>
 
-
     <groupId>de.eitco.cicd</groupId>
-    <artifactId>typescript-maven-plugin</artifactId>
+    <artifactId>typescript-maven-plugin-parent</artifactId>
     <version>5.0.3-SNAPSHOT</version>
-    <packaging>maven-plugin</packaging>
+    <packaging>pom</packaging>
 
     <name>${project.artifactId}</name>
 
     <description>
-        This maven plugin provides a build lifecycle for transpiling and packaging typescript code, which it does
-        building on top of the frontend maven plugin. It is intended for use in builds where there are java and
-        typescript sources that produce components that need to be the same version.
+        Parent and aggregator of the typescript maven plugin and the agent skills that ship with it.
     </description>
 
     <developers>
@@ -40,60 +38,14 @@
         <tag>HEAD</tag>
     </scm>
 
+    <modules>
+        <module>maven-plugin</module>
+        <module>skills</module>
+    </modules>
 
     <properties>
-        <frontend.maven.plugin.version>2.0.2</frontend.maven.plugin.version>
         <agent-skills-maven-plugin.version>1.0.3</agent-skills-maven-plugin.version>
     </properties>
-
-    <dependencies>
-        <dependency>
-            <groupId>de.eitco.cicd</groupId>
-            <artifactId>eitco-maven-plugin-utility</artifactId>
-            <version>0.0.2</version>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.maven</groupId>
-            <artifactId>maven-plugin-api</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.maven.plugin-tools</groupId>
-            <artifactId>maven-plugin-annotations</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.codehaus.plexus</groupId>
-            <artifactId>plexus-utils</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.codehaus.mojo</groupId>
-            <artifactId>wagon-maven-plugin</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.maven.plugins</groupId>
-            <artifactId>maven-resources-plugin</artifactId>
-            <version>${maven.resources.plugin.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.jetbrains</groupId>
-            <artifactId>annotations</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.github.eirslett</groupId>
-            <artifactId>frontend-maven-plugin</artifactId>
-            <version>${frontend.maven.plugin.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.fasterxml.jackson.dataformat</groupId>
-            <artifactId>jackson-dataformat-yaml</artifactId>
-            <version>2.17.2</version>
-        </dependency>
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <version>5.11.4</version>
-            <scope>test</scope>
-        </dependency>
-    </dependencies>
 
     <build>
         <pluginManagement>
@@ -103,6 +55,13 @@
                     <artifactId>agent-skills-maven-plugin</artifactId>
                     <version>${agent-skills-maven-plugin.version}</version>
                     <extensions>true</extensions>
+                    <configuration>
+                        <registry>ghcr.io</registry>
+                        <registryServerId>github</registryServerId>
+                        <repository>eitco/cicd/skills</repository>
+                        <namespace>cicd</namespace>
+                        <version>${project.version}</version>
+                    </configuration>
                 </plugin>
             </plugins>
         </pluginManagement>
@@ -112,32 +71,6 @@
                 <configuration>
                     <goals>deploy site site:stage scm-publish:publish-scm</goals>
                 </configuration>
-            </plugin>
-            <plugin>
-                <artifactId>maven-resources-plugin</artifactId>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-plugin-plugin</artifactId>
-            </plugin>
-            <plugin>
-                <groupId>org.jacoco</groupId>
-                <artifactId>jacoco-maven-plugin</artifactId>
-            </plugin>
-            <plugin>
-                <artifactId>maven-invoker-plugin</artifactId>
-            </plugin>
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>license-maven-plugin</artifactId>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-site-plugin</artifactId>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-scm-publish-plugin</artifactId>
             </plugin>
         </plugins>
     </build>
@@ -152,16 +85,6 @@
             <url>https://maven.pkg.github.com/eitco/eitco-oss-parent</url>
         </repository>
     </repositories>
-
-    <reporting>
-        <excludeDefaults>true</excludeDefaults>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-plugin-report-plugin</artifactId>
-            </plugin>
-        </plugins>
-    </reporting>
 
     <distributionManagement>
         <site>
@@ -192,10 +115,18 @@
                                     <goal>sync</goal>
                                 </goals>
                                 <configuration>
+                                    <sources>
+                                        <source>
+                                            <id>github</id>
+                                            <type>oci</type>
+                                            <registry>ghcr.io</registry>
+                                        </source>
+                                    </sources>
                                     <skills>
                                         <skill>
-                                            <id>cicd/agent-skills-maven-plugin-install</id>
+                                            <id>cicd/agent-skills-maven-plugin</id>
                                             <version>${agent-skills-maven-plugin.version}</version>
+                                            <repository>eitco/cicd/skills</repository>
                                         </skill>
                                     </skills>
                                 </configuration>

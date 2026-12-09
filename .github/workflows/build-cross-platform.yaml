@@ -39,12 +39,12 @@ jobs:
           annotate() {
             echo "::error title=$1::$(tail -n 60 "$2" | sed -e ':a' -e 'N' -e '$!ba' -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/\n/%0A/g')"
           }
-          for report in target/invoker-reports/BUILD-*.xml; do
+          for report in maven-plugin/target/invoker-reports/BUILD-*.xml; do
             [ -f "$report" ] || continue
             grep -q 'result="success"' "$report" && continue
             name=$(basename "$report" .xml)
             name=${name#BUILD-}
-            annotate "integration test $name failed" "target/it/$name/build.log"
+            annotate "integration test $name failed" "maven-plugin/target/it/$name/build.log"
           done
           annotate "maven output" build-output.log
       - name: upload integration test logs
@@ -52,4 +52,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: it-logs-${{ matrix.os }}
-          path: target/it/**/build.log
+          path: maven-plugin/target/it/**/build.log

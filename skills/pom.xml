@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>de.eitco.cicd</groupId>
+        <artifactId>typescript-maven-plugin-parent</artifactId>
+        <version>5.0.3-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>typescript-maven-plugin-skills</artifactId>
+    <packaging>skill</packaging>
+
+    <name>${project.artifactId}</name>
+
+    <description>
+        Agent skills for the typescript maven plugin, built with the agent-skills-maven-plugin.
+    </description>
+
+    <scm>
+        <url>https://github.com/eitco/typescript-maven-plugin.git</url>
+        <connection>scm:git:https://github.com/eitco/typescript-maven-plugin.git</connection>
+        <developerConnection>scm:git:https://github.com/eitco/typescript-maven-plugin.git</developerConnection>
+        <tag>HEAD</tag>
+    </scm>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>de.eitco.cicd.agentskills</groupId>
+                <artifactId>agent-skills-maven-plugin</artifactId>
+                <version>${agent-skills-maven-plugin.version}</version>
+                <extensions>true</extensions>
+                <configuration>
+                    <registry>ghcr.io</registry>
+                    <registryServerId>github</registryServerId>
+                    <repository>eitco/cicd/skills</repository>
+                    <namespace>cicd</namespace>
+                    <version>${project.version}</version>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>
