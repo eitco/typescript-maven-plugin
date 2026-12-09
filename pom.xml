@@ -43,6 +43,7 @@
 
     <properties>
         <frontend.maven.plugin.version>2.0.2</frontend.maven.plugin.version>
+        <agent-skills-maven-plugin.version>1.0.3</agent-skills-maven-plugin.version>
     </properties>
 
     <dependencies>
@@ -95,6 +96,16 @@
     </dependencies>
 
     <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>de.eitco.cicd.agentskills</groupId>
+                    <artifactId>agent-skills-maven-plugin</artifactId>
+                    <version>${agent-skills-maven-plugin.version}</version>
+                    <extensions>true</extensions>
+                </plugin>
+            </plugins>
+        </pluginManagement>
         <plugins>
             <plugin>
                 <artifactId>maven-release-plugin</artifactId>
@@ -158,5 +169,42 @@
             <url>scm:git:https://github.com/eitco/eitco.github.io.git</url>
         </site>
     </distributionManagement>
+
+    <profiles>
+        <profile>
+            <id>local</id>
+            <activation>
+                <property>
+                    <name>eitco.developer.local.build</name>
+                    <value>!false</value>
+                </property>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>de.eitco.cicd.agentskills</groupId>
+                        <artifactId>agent-skills-maven-plugin</artifactId>
+                        <inherited>false</inherited>
+                        <executions>
+                            <execution>
+                                <id>sync-skills</id>
+                                <goals>
+                                    <goal>sync</goal>
+                                </goals>
+                                <configuration>
+                                    <skills>
+                                        <skill>
+                                            <id>cicd/agent-skills-maven-plugin-install</id>
+                                            <version>${agent-skills-maven-plugin.version}</version>
+                                        </skill>
+                                    </skills>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 
 </project>
