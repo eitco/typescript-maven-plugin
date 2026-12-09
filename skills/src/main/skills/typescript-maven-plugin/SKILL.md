@@ -7,7 +7,7 @@ description: >-
   the plugin is added to a pom.xml, the npm packaging or its build lifecycle is
   used, npm or tgz dependencies are declared, compileOptions/tsconfig.json are
   set (including the additionalOptions escape hatch), the node/npm version or
-  npm registry is configured, source directories or goals/parameters are chosen,
+  npm registry or pnpm is configured, publishing credentials are set, source directories or goals/parameters are chosen,
   or a TypeScript build error is investigated. Covers activation (packaging=npm,
   extensions=true), the npm lifecycle phase-to-goal mapping, all goals,
   dependency types, compilerOptions and tsconfig generation, and the configuration
@@ -76,12 +76,16 @@ With packaging `npm`, the standard phases are bound as follows (source:
 | `compile` | `typescript:compile` | `npm run compile` → invokes `tsc`; compiles `src/main/ts` and `target/generated-sources/main/ts`. |
 | `package` | `typescript:package` | `npm pack`; attaches the `.tgz`, `package.json` and the lock file (`package-lock.json` for npm, `pnpm-lock.yaml` for pnpm) as project artifacts. |
 | `install` | `maven-install-plugin:install` | Installs the attached artifacts into the local Maven repository. |
-| `deploy` | `typescript:deploy`, `maven-deploy-plugin:deploy` | `npm publish` to the npm registry, then deploys the artifacts to the Maven remote repository. |
+| `deploy` | `typescript:deploy`, `maven-deploy-plugin:deploy` | `npm publish` (`pnpm publish --no-git-checks` with pnpm) to the npm registry, then deploys the artifacts to the Maven remote repository. |
 
 The resulting artifact has the type/extension **`tgz`** and is not placed on the
 Java classpath.
 
 ---
+
+> 📘 Up to version 5.0.2 the goal `install-node-and-npm` of the frontend-maven-plugin was bound directly with the
+> execution id `default-install-node-and-npm`. Now only the plugin-level configuration of the frontend-maven-plugin is
+> used; if you configured that execution, move its configuration to the plugin level.
 
 ## 3. Goals overview
 
@@ -136,6 +140,9 @@ Via the plugin configuration – for third-party packages:
 
 `typescript` itself is automatically added as a `DEV` dependency in the version
 configured via `typeScriptVersion`.
+
+`BUNDLED` dependencies include their transitive dependencies and are listed in both `dependencies` and
+`bundledDependencies` of the delivered `package.json`, with the installed version.
 
 **`defaultDependencies` vs. `dependencies`:** `defaultDependencies` is meant for
 defaults set in a shared parent POM – individual projects can add their own entries
@@ -300,7 +307,7 @@ All parameters are set in the `<configuration>` block; many can be overridden vi
 | `skip` | `ts.skip` | `false` | Skip all plugin goals. |
 | `verbose` | `typescript.verbose` | `false` | `--verbose` for npm calls. |
 | `force` | `typescript.install.force` | `false` | `--force` for `npm install`. |
-| `legacyPeerDeps` | `typescript.install.legacyPeerDeps` | `false` | `--legacy-peer-deps` for `npm install`. |
+| `legacyPeerDeps` | `typescript.install.legacyPeerDeps` | `false` | `--legacy-peer-deps` for `npm install`; ignored with pnpm. |
 
 ---
 
@@ -327,6 +334,124 @@ The node and npm versions are configured on the `frontend-maven-plugin`. The
 </build>
 ```
 
-A different registry can be set via `npmRegistryURL` (see the parameter table); the
-plugin passes it to the npm/pnpm runner. For pnpm, set `packageManager` to `PNPM`
-and configure `pnpmVersion` on the frontend-maven-plugin instead of `npmVersion`.
+A different registry can be set via `npmRegistryURL` (see the parameter table). The plugin
+then adds the command-line parameter `--registry=<url>` to every npm call. For pnpm, see section 8.
+
+---
+
+## 8. pnpm
+
+Instead of npm, [pnpm](https://pnpm.io) can install dependencies, run scripts, pack and publish. Set the parameter
+`packageManager` to `PNPM` and configure `pnpmVersion` on the frontend-maven-plugin (instead of `npmVersion`):
+
+```xml
+<build>
+    <pluginManagement>
+        <plugins>
+            <plugin>
+                <groupId>com.github.eirslett</groupId>
+                <artifactId>frontend-maven-plugin</artifactId>
+                <configuration>
+                    <nodeVersion>v22.13.0</nodeVersion>
+                    <pnpmVersion>11.28.8</pnpmVersion>
+                </configuration>
+            </plugin>
+        </plugins>
+    </pluginManagement>
+    <plugins>
+        <plugin>
+            <groupId>de.eitco.cicd</groupId>
+            <artifactId>typescript-maven-plugin</artifactId>
+            <extensions>true</extensions>
+            <configuration>
+                <packageManager>PNPM</packageManager>
+            </configuration>
+        </plugin>
+    </plugins>
+</build>
+```
+
+- The goal `install-node-and-package-manager` installs node and pnpm instead of node and npm.
+- Supported: pnpm 10 (10.17 or later), pnpm 11 and pnpm 12. pnpm 11 and 12 require node 22.13 or later. pnpm 10.16
+  accepts `minimumReleaseAge` but does not enforce it reliably.
+- pnpm 12 downloads its native binary from the npm registry on first execution; this download does not use Maven's
+  proxy or mirror settings.
+- `legacyPeerDeps` is ignored with pnpm.
+- Publishing runs `pnpm publish --no-git-checks`, because the package is published from `target/dist` of a working copy.
+- The lock file attached as artifact is `pnpm-lock.yaml`.
+
+### Build scripts of dependencies (`allowBuilds`)
+
+pnpm does not run scripts (such as `postinstall`) of dependencies unless they are allowed. pnpm 10 only warns about
+ignored scripts; pnpm 11 fails the installation. List the allowed dependencies in `allowBuilds`:
+
+```xml
+<configuration>
+    <packageManager>PNPM</packageManager>
+    <allowBuilds>
+        <allowBuild>esbuild</allowBuild>
+    </allowBuilds>
+</configuration>
+```
+
+### Minimum release age (`minimumReleaseAge`, `minimumReleaseAgeExclude`)
+
+pnpm can refuse to resolve versions that were published recently, which protects against compromised releases that are
+usually removed within hours. `minimumReleaseAge` is the minimum age in minutes; `minimumReleaseAgeExclude` lists
+dependencies exempt from the rule:
+
+```xml
+<configuration>
+    <packageManager>PNPM</packageManager>
+    <!-- one day -->
+    <minimumReleaseAge>1440</minimumReleaseAge>
+    <minimumReleaseAgeExclude>
+        <minimumReleaseAgeExclude>@eitco/*</minimumReleaseAgeExclude>
+    </minimumReleaseAgeExclude>
+</configuration>
+```
+
+If `minimumReleaseAge` is left empty, pnpm's default applies: pnpm 10 does not check the release age, pnpm 11 requires
+one day. Set it to `0` to disable the check with pnpm 11.
+
+### `pnpm-workspace.yaml`
+
+The goal `generate-project` writes these settings to `pnpm-workspace.yaml`. The allow list is written as `allowBuilds`
+(read by pnpm 11) and `onlyBuiltDependencies` (read by pnpm 10). The keys `allowBuilds`, `onlyBuiltDependencies`,
+`minimumReleaseAge` and `minimumReleaseAgeExclude` are managed by the plugin; any other setting in an existing
+`pnpm-workspace.yaml` is kept.
+
+---
+
+## 9. Publishing and authentication
+
+By default `npm publish` uses npm's own authentication (e.g. an `.npmrc` file). Alternatively, credentials can come from
+a server in Maven's `settings.xml`, encrypted passwords included:
+
+```xml
+<servers>
+    <!-- basic authentication, e.g. for Nexus or Artifactory -->
+    <server>
+        <id>npm-private</id>
+        <username>deployer</username>
+        <password>{encrypted-password}</password>
+    </server>
+    <!-- token authentication, e.g. for npmjs.org -->
+    <server>
+        <id>npmjs</id>
+        <password>npm_token</password>
+    </server>
+</servers>
+```
+
+```xml
+<configuration>
+    <publishRegistryURL>https://nexus.example.com/repository/npm-private/</publishRegistryURL>
+    <publishServerId>npm-private</publishServerId>
+</configuration>
+```
+
+If the server has a username, basic authentication is used; otherwise its password is used as the auth token. The
+credentials are passed to npm/pnpm as environment variables (`npm_config_` prefix, `pnpm_config_` additionally for
+pnpm 11) and are never written to an `.npmrc` file. This requires npm 7 or later. `publishRegistryURL` falls back to
+`npmRegistryURL` when empty.
