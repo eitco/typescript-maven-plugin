@@ -304,6 +304,9 @@ All parameters are set in the `<configuration>` block; many can be overridden vi
 | `allowBuilds` | – | empty | pnpm only: packages allowed to run build scripts; written to the generated pnpm workspace file. |
 | `minimumReleaseAge` | `typescript.pnpm.minimumReleaseAge` | – | pnpm only: minimum release age of dependencies, written to the generated pnpm workspace file; must not be negative. |
 | `minimumReleaseAgeExclude` | – | empty | pnpm only: packages excluded from `minimumReleaseAge`. |
+| `trustPolicy` | `typescript.pnpm.trustPolicy` | – (pnpm default `off`) | pnpm only: `no-downgrade` or `off`, written to the generated pnpm workspace file. |
+| `trustPolicyExclude` | – | empty | pnpm only: packages excluded from `trustPolicy`. |
+| `trustPolicyIgnoreAfter` | `typescript.pnpm.trustPolicyIgnoreAfter` | – | pnpm only: skip `trustPolicy` for versions published more than this many minutes ago; must not be negative. |
 | `skip` | `ts.skip` | `false` | Skip all plugin goals. |
 | `verbose` | `typescript.verbose` | `false` | `--verbose` for npm calls. |
 | `force` | `typescript.install.force` | `false` | `--force` for `npm install`. |
@@ -414,11 +417,30 @@ dependencies exempt from the rule:
 If `minimumReleaseAge` is left empty, pnpm's default applies: pnpm 10 does not check the release age, pnpm 11 requires
 one day. Set it to `0` to disable the check with pnpm 11.
 
+### Trust policy (`trustPolicy`, `trustPolicyExclude`, `trustPolicyIgnoreAfter`)
+
+pnpm can fail an installation if a package's trust level has dropped compared with its earlier releases. `trustPolicy`
+is `no-downgrade` (enable the check) or `off` (disable it explicitly). `trustPolicyExclude` lists packages exempt from
+the check, `trustPolicyIgnoreAfter` skips it for versions published more than that many minutes ago:
+```xml
+<configuration>
+    <packageManager>PNPM</packageManager>
+    <trustPolicy>no-downgrade</trustPolicy>
+    <trustPolicyExclude>
+        <trustPolicyExclude>chokidar@4.0.3</trustPolicyExclude>
+    </trustPolicyExclude>
+    <trustPolicyIgnoreAfter>1440</trustPolicyIgnoreAfter>
+</configuration>
+```
+
+Any value other than `no-downgrade` or `off` fails the build. If `trustPolicy` is left empty, pnpm's default (`off`) applies.
+
 ### `pnpm-workspace.yaml`
 
 The goal `generate-project` writes these settings to `pnpm-workspace.yaml`. The allow list is written as `allowBuilds`
 (read by pnpm 11) and `onlyBuiltDependencies` (read by pnpm 10). The keys `allowBuilds`, `onlyBuiltDependencies`,
-`minimumReleaseAge` and `minimumReleaseAgeExclude` are managed by the plugin; any other setting in an existing
+`minimumReleaseAge`, `minimumReleaseAgeExclude`, `trustPolicy`, `trustPolicyExclude` and `trustPolicyIgnoreAfter` are
+managed by the plugin; any other setting in an existing
 `pnpm-workspace.yaml` is kept.
 
 ---

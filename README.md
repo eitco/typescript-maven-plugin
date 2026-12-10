@@ -346,11 +346,32 @@ this rule:
 If `minimumReleaseAge` is left empty, pnpm's default is used: pnpm 10 does not check the release age, pnpm 11 requires
 one day. Set it to `0` to disable the check with pnpm 11.
 
+### trust policy
+
+pnpm can refuse to install a package whose trust level has dropped compared with its earlier releases, which may
+indicate a compromised release. The parameter `trustPolicy` selects the policy: `no-downgrade` enables the check, `off`
+disables it explicitly. `trustPolicyExclude` lists dependencies exempt from the check, `trustPolicyIgnoreAfter` skips
+the check for versions published more than the given number of minutes ago:
+```xml
+<configuration>
+    <packageManager>PNPM</packageManager>
+    <trustPolicy>no-downgrade</trustPolicy>
+    <trustPolicyExclude>
+        <trustPolicyExclude>chokidar@4.0.3</trustPolicyExclude>
+    </trustPolicyExclude>
+    <!-- one day -->
+    <trustPolicyIgnoreAfter>1440</trustPolicyIgnoreAfter>
+</configuration>
+```
+
+If `trustPolicy` is left empty, pnpm's default is used, which is `off`.
+
 ### pnpm-workspace.yaml
 
 The goal `generate-project` writes the settings above to the file `pnpm-workspace.yaml`. The build allow list is
 written as `allowBuilds` (read by pnpm 11) and `onlyBuiltDependencies` (read by pnpm 10). The keys `allowBuilds`,
-`onlyBuiltDependencies`, `minimumReleaseAge` and `minimumReleaseAgeExclude` are managed by the plugin - any other
+`onlyBuiltDependencies`, `minimumReleaseAge`, `minimumReleaseAgeExclude`, `trustPolicy`, `trustPolicyExclude` and
+`trustPolicyIgnoreAfter` are managed by the plugin - any other
 setting in an existing `pnpm-workspace.yaml` is kept.
 
 ## typescript source file locations

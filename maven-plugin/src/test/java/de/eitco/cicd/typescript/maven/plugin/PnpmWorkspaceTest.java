@@ -101,6 +101,98 @@ class PnpmWorkspaceTest {
         assertFalse(file.exists());
     }
 
+    @Test
+    void trustPolicyNoDowngradeIsWritten() throws IOException {
+
+        Map<String, Object> yaml = parse(new PnpmWorkspace(null, null, null, PnpmWorkspace.TrustPolicy.NO_DOWNGRADE, null, null));
+
+        assertEquals("no-downgrade", yaml.get("trustPolicy"));
+    }
+
+    @Test
+    void trustPolicyOffIsWrittenExplicitly() throws IOException {
+
+        // pnpm's default may change - an explicit "off" must overrule it
+        Map<String, Object> yaml = parse(new PnpmWorkspace(null, null, null, PnpmWorkspace.TrustPolicy.OFF, null, null));
+
+        assertEquals("off", yaml.get("trustPolicy"));
+    }
+
+    @Test
+    void unsetTrustPolicyIsNotWritten() throws IOException {
+
+        Map<String, Object> yaml = parse(new PnpmWorkspace(List.of("esbuild"), null, null, null, null, null));
+
+        assertFalse(yaml.containsKey("trustPolicy"));
+        assertFalse(yaml.containsKey("trustPolicyExclude"));
+        assertFalse(yaml.containsKey("trustPolicyIgnoreAfter"));
+    }
+
+    @Test
+    void trustPolicyExcludeAndIgnoreAfterAreWritten() throws IOException {
+
+        Map<String, Object> yaml = parse(new PnpmWorkspace(null, null, null,
+                PnpmWorkspace.TrustPolicy.NO_DOWNGRADE, List.of("chokidar@4.0.3", "@eitco/*"), 1440));
+
+        assertEquals(List.of("chokidar@4.0.3", "@eitco/*"), yaml.get("trustPolicyExclude"));
+        assertEquals(1440, yaml.get("trustPolicyIgnoreAfter"));
+    }
+
+    @Test
+    void zeroTrustPolicyIgnoreAfterIsWritten() throws IOException {
+
+        assertEquals(0, parse(new PnpmWorkspace(null, null, null, null, null, 0)).get("trustPolicyIgnoreAfter"));
+    }
+
+    @Test
+    void negativeTrustPolicyIgnoreAfterIsRejected() {
+
+        assertThrows(IllegalArgumentException.class, () -> new PnpmWorkspace(null, null, null, null, null, -1));
+    }
+
+    @Test
+    void trustPolicyIsParsedFromPnpmValues() {
+
+        assertEquals(PnpmWorkspace.TrustPolicy.NO_DOWNGRADE, PnpmWorkspace.TrustPolicy.fromValue("no-downgrade"));
+        assertEquals(PnpmWorkspace.TrustPolicy.OFF, PnpmWorkspace.TrustPolicy.fromValue("off"));
+        assertNull(PnpmWorkspace.TrustPolicy.fromValue(null));
+    }
+
+    @Test
+    void unknownTrustPolicyIsRejected() {
+
+        assertThrows(IllegalArgumentException.class, () -> PnpmWorkspace.TrustPolicy.fromValue("strict"));
+        assertThrows(IllegalArgumentException.class, () -> PnpmWorkspace.TrustPolicy.fromValue("NO_DOWNGRADE"));
+    }
+
+    @Test
+    void trustPolicySettingsAreNotEmpty() {
+
+        assertFalse(new PnpmWorkspace(null, null, null, PnpmWorkspace.TrustPolicy.OFF, null, null).isEmpty());
+        assertFalse(new PnpmWorkspace(null, null, null, null, List.of("chokidar@4.0.3"), null).isEmpty());
+        assertFalse(new PnpmWorkspace(null, null, null, null, null, 60).isEmpty());
+    }
+
+    @Test
+    void writingReplacesManagedTrustPolicyKeysAndKeepsOthers() throws IOException {
+
+        File file = new File(directory, PnpmWorkspace.FILE_NAME);
+
+        Files.writeString(file.toPath(), "overrides:\n  foo: 1.0.0\n" +
+                "trustPolicy: off\n" +
+                "trustPolicyExclude:\n  - old@1.0.0\n" +
+                "trustPolicyIgnoreAfter: 5\n");
+
+        new PnpmWorkspace(null, null, null, PnpmWorkspace.TrustPolicy.NO_DOWNGRADE, null, null).write(file);
+
+        Map<?, ?> yaml = new YAMLMapper().readValue(file, Map.class);
+
+        assertEquals(Map.of("foo", "1.0.0"), yaml.get("overrides"));
+        assertEquals("no-downgrade", yaml.get("trustPolicy"));
+        assertFalse(yaml.containsKey("trustPolicyExclude"));
+        assertFalse(yaml.containsKey("trustPolicyIgnoreAfter"));
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> parse(PnpmWorkspace workspace) throws IOException {
         return new YAMLMapper().readValue(workspace.toYaml(), Map.class);

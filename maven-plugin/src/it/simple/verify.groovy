@@ -12,5 +12,5 @@ assert tsconfig.contains("\"noUncheckedSideEffectImports\" : true") : tsconfig
 
 
 // pnpm only parameters are ignored with npm
-assert new File(baseDirectory, "build.log").text.contains("ignoring allowBuilds, minimumReleaseAge and minimumReleaseAgeExclude since they are only supported by pnpm")
+assert new File(baseDirectory, "build.log").text.contains("ignoring allowBuilds, minimumReleaseAge, minimumReleaseAgeExclude, trustPolicy, trustPolicyExclude and trustPolicyIgnoreAfter since they are only supported by pnpm")
 assert !new File(baseDirectory, "pnpm-workspace.yaml").exists()

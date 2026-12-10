@@ -255,13 +255,38 @@ public abstract class AbstractTypescriptMojo extends AbstractFrontendMojo {
     @Parameter
     protected List<String> minimumReleaseAgeExclude = new ArrayList<>();
 
+    /**
+     * This parameter specifies the trust policy pnpm applies when resolving dependencies. {@code no-downgrade} makes
+     * the installation fail if the trust level of a package has dropped compared with its earlier releases, which
+     * may indicate a compromised release. {@code off} disables the check explicitly. If left empty, pnpm's default is
+     * used. Only supported by pnpm.
+     */
+    @Parameter(property = "typescript.pnpm.trustPolicy")
+    protected String trustPolicy;
+
+    /**
+     * This parameter specifies dependencies that are exempt from {@code trustPolicy}. Patterns like {@code @eitco/*}
+     * and versioned selectors like {@code chokidar@4.0.3} are supported. Only supported by pnpm.
+     */
+    @Parameter
+    protected List<String> trustPolicyExclude = new ArrayList<>();
+
+    /**
+     * This parameter specifies the age in minutes after which a published version is no longer checked against
+     * {@code trustPolicy}. This allows older releases to install without listing them in {@code trustPolicyExclude}.
+     * If left empty, pnpm's default is used. Only supported by pnpm.
+     */
+    @Parameter(property = "typescript.pnpm.trustPolicyIgnoreAfter")
+    protected Integer trustPolicyIgnoreAfter;
+
     @Override
     protected boolean skipExecution() {
         return skip;
     }
 
     protected PnpmWorkspace makePnpmWorkspace() {
-        return new PnpmWorkspace(allowBuilds, minimumReleaseAge, minimumReleaseAgeExclude);
+        return new PnpmWorkspace(allowBuilds, minimumReleaseAge, minimumReleaseAgeExclude,
+                PnpmWorkspace.TrustPolicy.fromValue(trustPolicy), trustPolicyExclude, trustPolicyIgnoreAfter);
     }
 
     @NotNull

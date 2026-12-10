@@ -113,7 +113,7 @@ public class GenerateNpmProjectMojo extends AbstractTypescriptMojo {
 
             if (!workspace.isEmpty()) {
 
-                getLog().warn("ignoring allowBuilds, minimumReleaseAge and minimumReleaseAgeExclude since they are only supported by pnpm");
+                getLog().warn("ignoring allowBuilds, minimumReleaseAge, minimumReleaseAgeExclude, trustPolicy, trustPolicyExclude and trustPolicyIgnoreAfter since they are only supported by pnpm");
             }
 
             return;
