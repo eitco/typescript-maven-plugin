@@ -42,6 +42,12 @@ public enum PackageManager {
             // pnpm refuses to publish from a dirty working tree or a branch other than main/master
             return "publish --no-git-checks ";
         }
+
+        @Override
+        public String registryFor(String arguments, String registryUrl) {
+            // pnpm passes the --registry option appended to "run <script>" on to the script, where tsc rejects it
+            return runsScript(arguments) ? null : registryUrl;
+        }
     };
 
     private final String installGoal;
@@ -90,5 +96,18 @@ public enum PackageManager {
 
     public String publishArguments() {
         return "publish ";
+    }
+
+    /**
+     * @return the registry to hand to the package manager when running the given arguments, or {@code null} if none
+     * should be passed
+     */
+    public String registryFor(String arguments, String registryUrl) {
+        return registryUrl;
+    }
+
+    private static boolean runsScript(String arguments) {
+        String[] tokens = arguments.trim().split("\\s+");
+        return tokens.length > 0 && tokens[0].equals("run");
     }
 }

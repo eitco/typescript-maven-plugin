@@ -44,7 +44,7 @@ public abstract class AbstractNpmExecutionMojo extends AbstractTypescriptMojo {
             if (verbose) {
                 argumentsToUse+= " --verbose ";
             }
-            packageManager.execute(factory, new ProxyConfig(List.of()), getNpmRegistryURL(),
+            packageManager.execute(factory, new ProxyConfig(List.of()), packageManager.registryFor(argumentsToUse, getNpmRegistryURL()),
                     argumentsToUse, makeEnvironment());
         } else {
             getLog().info("Skipping npm install as package.json unchanged");

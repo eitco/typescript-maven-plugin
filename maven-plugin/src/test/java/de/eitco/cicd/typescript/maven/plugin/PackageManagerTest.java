@@ -3,6 +3,7 @@ package de.eitco.cicd.typescript.maven.plugin;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class PackageManagerTest {
 
@@ -41,6 +42,26 @@ class PackageManagerTest {
 
         assertEquals("publish ", PackageManager.NPM.publishArguments());
         assertEquals("publish --no-git-checks ", PackageManager.PNPM.publishArguments());
+    }
+
+    @Test
+    void npmPassesRegistryToScripts() {
+
+        assertEquals("https://nexus.example.com/npm/", PackageManager.NPM.registryFor("run compile ", "https://nexus.example.com/npm/"));
+    }
+
+    @Test
+    void pnpmDoesNotPassRegistryToScripts() {
+
+        // pnpm forwards options given after the script name to the script, where tsc rejects --registry
+        assertNull(PackageManager.PNPM.registryFor("run compile ", "https://nexus.example.com/npm/"));
+    }
+
+    @Test
+    void pnpmPassesRegistryToInstallAndPublish() {
+
+        assertEquals("https://nexus.example.com/npm/", PackageManager.PNPM.registryFor("install ", "https://nexus.example.com/npm/"));
+        assertEquals("https://nexus.example.com/npm/", PackageManager.PNPM.registryFor("publish --no-git-checks ", "https://nexus.example.com/npm/"));
     }
 
 }
