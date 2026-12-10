@@ -58,6 +58,13 @@ class PackageManagerTest {
     }
 
     @Test
+    void pnpmDoesNotPassRegistryToPack() {
+
+        // pnpm pack rejects the --registry option
+        assertNull(PackageManager.PNPM.registryFor("pack ", "https://nexus.example.com/npm/"));
+    }
+
+    @Test
     void pnpmPassesRegistryToInstallAndPublish() {
 
         assertEquals("https://nexus.example.com/npm/", PackageManager.PNPM.registryFor("install ", "https://nexus.example.com/npm/"));

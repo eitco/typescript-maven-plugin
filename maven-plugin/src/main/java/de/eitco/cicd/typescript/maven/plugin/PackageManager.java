@@ -45,8 +45,9 @@ public enum PackageManager {
 
         @Override
         public String registryFor(String arguments, String registryUrl) {
-            // pnpm passes the --registry option appended to "run <script>" on to the script, where tsc rejects it
-            return runsScript(arguments) ? null : registryUrl;
+            // pnpm accepts --registry only for install and publish: pack rejects it and run forwards it to the script
+            String command = arguments.trim().split("\\s+")[0];
+            return command.equals("install") || command.equals("publish") ? registryUrl : null;
         }
     };
 
@@ -104,10 +105,5 @@ public enum PackageManager {
      */
     public String registryFor(String arguments, String registryUrl) {
         return registryUrl;
-    }
-
-    private static boolean runsScript(String arguments) {
-        String[] tokens = arguments.trim().split("\\s+");
-        return tokens.length > 0 && tokens[0].equals("run");
     }
 }
